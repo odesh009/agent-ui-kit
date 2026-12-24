@@ -1,0 +1,24 @@
+/*
+ * AgentUI theme – every token is optional. Uncomment what your brand needs; the rest keeps its default.
+ * A color set on :root needs a dark value too, because it replaces the built-in dark color.
+ */
+:root {
+  /* --aui-font: "Inter", system-ui, sans-serif; */
+  /* --aui-font-mono: ui-monospace, Menlo, monospace; */
+  /* --aui-radius-sm: 4px;  chips, keys, menu rows */
+  /* --aui-radius: 6px;     buttons and fields */
+  /* --aui-radius-lg: 12px; cards, menus, dialogs */
+  /* --aui-primary: #2563eb; */
+  /* --aui-on-primary: #ffffff; */
+  /* --aui-focus: #2563eb; */
+  /* --aui-ink: #111; --aui-muted: #666; --aui-placeholder: #888; */
+  /* --aui-surface: #fff; --aui-subtle: #f5f5f5; --aui-overlay: #fff; */
+  /* --aui-border: #e5e5e5; --aui-border-strong: #ccc; */
+  /* --aui-danger, --aui-warning, --aui-success, --aui-info */
+  /* --aui-blue, --aui-green, --aui-amber, --aui-orange, --aui-red, --aui-pink, --aui-purple, --aui-teal, --aui-cyan */
+  /* --aui-shadow-card, --aui-shadow-popover, --aui-ease */
+}
+.dark,
+[data-theme="dark"] {
+  /* --aui-primary: #60a5fa; --aui-on-primary: #0b1220; --aui-focus: #60a5fa; */
+}

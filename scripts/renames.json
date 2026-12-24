@@ -1,0 +1,18 @@
+{
+  "agent-swimlane-card": {"LaneAgent": "AgentSwimlaneCardLaneAgent"},
+  "agent-task-queue": {"QueueJob": "AgentTaskQueueQueueJob"},
+  "agent-thread": {"ThreadMessage": "AgentThreadThreadMessage"},
+  "ai-chat-revenue": {"ChartFocus": "AiChatRevenueChartFocus"},
+  "ai-chat-spend": {"ChartFocus": "AiChatSpendChartFocus"},
+  "client-context": {"ContextEntry": "ClientContextContextEntry"},
+  "decision-card": {"Decision": "DecisionCardDecision"},
+  "decision-tree": {"DecisionOption": "DecisionTreeDecisionOption", "Decision": "DecisionTreeDecision"},
+  "handoff-request": {"HandoffAgent": "HandoffRequestHandoffAgent"},
+  "memory-panel": {"Memory": "MemoryPanelMemory"},
+  "mission-timeline": {"MissionAgent": "MissionTimelineMissionAgent", "MissionEvent": "MissionTimelineMissionEvent"},
+  "model-wheel": {"defaultModels": "defaultWheelModels"},
+  "plan-vs-actual": {"PlanStep": "PlanVsActualPlanStep"},
+  "shimmer-loader": {"Skeleton": "ShimmerSkeleton", "SkeletonProps": "ShimmerSkeletonProps"},
+  "tips-panel": {"Kbd": "TipsPanelKbd"},
+  "tool-access-map": {"AgentTool": "ToolAccessMapAgentTool"}
+}
