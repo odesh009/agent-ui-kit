@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { Demo } from "../demos";
 import { AgentTree, type TreeAgent } from "../../src/components/agent-tree";
-import { Mark } from "../../src/lib/core";
+import { Mark, useReducedMotion } from "../../src/lib/core";
 
 const tool = (name: string) => <Mark name={name} size={13} />;
 const make = (): TreeAgent => {
@@ -18,6 +18,21 @@ const make = (): TreeAgent => {
 const change = (a: TreeAgent, id: string, status: TreeAgent["status"]): TreeAgent => (a.id === id ? { ...a, status } : { ...a, children: a.children?.map((c) => change(c, id, status)) });
 function Run(props: any) {
   const [root, setRoot] = useState(make);
-  return <AgentTree {...props} root={root} onResolve={(a, action) => { props.onResolve?.(a, action); setRoot((r) => change(r, a.id, action === "approve" ? "done" : action === "retry" ? "running" : "stopped")); }} />;
+  const reduced = useReducedMotion();
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    if (reduced) return;
+    const timers = [500, 1050, 1750, 2550, 3350, 4100, 4850].map((ms, i) =>
+      setTimeout(() => setStep(i + 1), ms));
+    return () => timers.forEach(clearTimeout);
+  }, [reduced]);
+  const phase = reduced ? 7 : step;
+  const [research, coder, writer] = root.children!;
+  const visible = { ...root, children: [
+    ...(phase >= 1 ? [{ ...research, children: research.children?.slice(0, Math.max(0, phase - 2)) }] : []),
+    ...(phase >= 2 ? [writer] : []),
+    ...(phase >= 5 ? [{ ...coder, children: coder.children?.slice(0, phase - 5) }] : []),
+  ] };
+  return <AgentTree {...props} root={visible} onResolve={(a, action) => { props.onResolve?.(a, action); setRoot((r) => change(r, a.id, action === "approve" ? "done" : action === "retry" ? "running" : "stopped")); }} />;
 }
 export default { component: AgentTree, props: { title: "Agents" }, skip: ["onCollapsedChange"], render: (p) => <Run {...p} /> } satisfies Demo;

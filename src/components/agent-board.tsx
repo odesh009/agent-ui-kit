@@ -69,7 +69,7 @@ export type AgentBoardProps = {
   className?: string;
 };
 
-const LAND = 700, DONE = 1300, BARS = 24;
+const LAND = 700, DONE = 1300, BARS = 16;
 type Edge = { key: string; from: string; to: string; tone: string };
 
 export function AgentBoard({ agents, projects, outputs = [], leads = [], destinations = [], updates, onReview, onOpen, highlight, onHighlight, title = "Agent board", className }: AgentBoardProps) {
@@ -160,8 +160,8 @@ export function AgentBoard({ agents, projects, outputs = [], leads = [], destina
         {row("Agents", agents.length, agents.map((a) => {
           const n = landed(1, (u) => u.agent === a.id).length, working = a.status ? a.status === "working" : updates.some((u) => u.agent === a.id && at(u) < 2);
           return card("agent", a.id, `${a.name}: ${working ? "working" : "idle"}, ${n} ${n === 1 ? "update" : "updates"}`, <>
-            {name(a.logo ? <span className="ax-agent-board__logo">{a.logo}</span> : <PixelMark id={a.id} color={toneColor(a.tone, a.id)} size={18} active={working} />, a.name)}
-            <div className="ax-agent-board__meta"><Dot tone={working ? "green" : "gray"} pulse={working} />{working ? "Working" : "Idle"}<span className="ax-num ax-agent-board__n" key={n}>{n}</span></div>
+            {name(a.logo ? <span className="ax-agent-board__logo">{a.logo}</span> : <PixelMark id={a.id} color={toneColor(a.tone, a.id)} size={18} active={working} />, a.name, <Dot tone={working ? "green" : "gray"} pulse={working} />)}
+            <div className="ax-agent-board__meta ax-num">{n} {n === 1 ? "update" : "updates"}</div>
           </>);
         }))}
         {row("Projects", projects.length, projects.map((p) => {
@@ -172,14 +172,14 @@ export function AgentBoard({ agents, projects, outputs = [], leads = [], destina
             {p.source && <div className="ax-cut ax-agent-board__source">{p.source.name}</div>}
             <p className="ax-agent-board__last ax-in" key={p.needs ? "needs" : last?.id} title={text}>{p.needs && <b><Icon name="alert" size={13} /> Needs you </b>}{text ?? "No updates yet"}</p>
             {p.needs && onReview ? <AxButton tone="secondary" className="ax-agent-board__review" aria-label={`Review ${p.name}`} onClick={() => onReview(p)}>Review</AxButton>
-              : <div className="ax-agent-board__bars" aria-hidden="true">{mine.slice(-BARS).map((u) => <i key={u.id} style={{ background: tone(u.agent) }} />)}</div>}
+              : <div className="ax-agent-board__bars" aria-hidden="true">{Array.from({ length: BARS }, (_, i) => { const u = mine.slice(-BARS)[i - (BARS - Math.min(BARS, mine.length))]; return <i key={i} style={{ background: u ? tone(u.agent) : "var(--x-subtle)" }} />; })}</div>}
           </>, !!p.needs);
         }))}
         {row("Outputs", outputs.length, outputs.map((o) => {
           const mine = landed(2, (u) => u.output === o.id), ref = [...mine].reverse().find((u) => u.ref)?.ref;
           return card("output", o.id, `${o.name}: ${mine.length}${ref ? `, latest ${ref}` : ""}`, <>
             {name(<span className="ax-agent-board__logo">{o.icon ?? <Icon name="folder" />}</span>, o.name, <span className="ax-num ax-agent-board__n" key={mine.length}>{mine.length}</span>)}
-            <div className="ax-agent-board__meta ax-num"><span className="ax-cut ax-in" key={ref}>{ref ? `Latest ${ref}` : "Nothing yet"}</span></div>
+            <div className="ax-agent-board__meta ax-num"><span className="ax-cut ax-in" key={ref}>{ref ? `${mine.length} today · ${ref}` : "Nothing yet"}</span></div>
           </>);
         }))}
         {row("Destinations", destinations.length, destinations.map((d) => card("destination", d.id, `${d.name}, from ${d.from.map((f) => outputs.find((o) => o.id === f)?.name ?? f).join(", ")}`, name(<span className="ax-agent-board__logo">{d.icon ?? <Icon name="external" />}</span>, d.name))))}
@@ -200,6 +200,8 @@ const css = /* css */ `
 .ax-agent-board__lines path[data-dim] { opacity: .1; }
 .ax-agent-board__lines .ax-agent-board__spark { stroke-width: 3; opacity: .5; stroke-dashoffset: calc(var(--l) - 1.2); animation: ax-agent-board-spark ${DONE}ms linear both; }
 .ax-agent-board__card { position: relative; min-width: 0; padding: 10px 12px; background: var(--x-surface); border-radius: calc(var(--x-rl) - 2px); box-shadow: var(--x-shadow); transition: opacity .2s, box-shadow .2s; }
+.ax-agent-board__card[data-kind="agent"],.ax-agent-board__card[data-kind="output"] { padding: 9px 10px; }
+.ax-agent-board__card[data-kind="agent"] .ax-agent-board__meta,.ax-agent-board__card[data-kind="output"] .ax-agent-board__meta { margin-top: 2px; }
 .ax-agent-board__card[data-dim] > * { opacity: .35; }
 .ax-agent-board__card > * { transition: opacity .2s; }
 .ax-agent-board__card[data-alert] { background: color-mix(in srgb, var(--x-red) 6%, var(--x-surface)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--x-red) 55%, transparent); }

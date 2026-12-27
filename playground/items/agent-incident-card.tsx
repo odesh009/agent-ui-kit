@@ -1,0 +1,4 @@
+import { AgentIncidentCard } from "../../src/components/agent-incident-card";
+import type { Demo } from "../demos";
+const now=Date.now();
+export default {component:AgentIncidentCard,props:{title:"Refunds are failing",agent:{id:"support",name:"Support agent"},points:Array.from({length:24},(_,i)=>({time:now-(23-i)*60000,value:i<12?.02+(i%3)*.001:Math.min(.39,.04+(i-12)*.032+Math.sin(i*1.7)*.022)})),usual:.02,startedAt:now-600000,changes:[{id:"v14",time:now-720000,label:"Prompt v14"}],cause:{title:"Prompt v14 went live",detail:"2 minutes before the first error"},affected:41,runs:[{id:"4821",label:"Refund order 4821",error:"Amount is missing"},{id:"4817",label:"Refund order 4817",error:"Amount is missing"},{id:"receipt",label:"Email the receipt",error:"No refund to attach"}],action:{label:"Roll back to v13"},defaultOpen:true},skip:["points","runs"]} satisfies Demo;
