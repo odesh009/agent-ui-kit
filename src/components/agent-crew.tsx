@@ -249,7 +249,8 @@ const css = /* css */ `
 .ax-agent-crew__branch { min-width: 0; }
 .ax-agent-crew__kids { display: grid; gap: 12px; margin-top: 12px; padding-left: 30px; }
 .ax-agent-crew__kids[data-side] { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 14px; align-items: start; margin-top: 36px; padding: 0; }
-.ax-agent-crew__branch:has(> .ax-agent-crew__kids[data-side]) > .ax-agent-crew__card { max-width: 300px; margin-inline: auto; }
+.ax-agent-crew__branch:has(> .ax-agent-crew__kids[data-side]) > .ax-agent-crew__card { max-width: 206px; margin-inline: auto; }
+.ax-agent-crew__kids[data-side] > .ax-agent-crew__branch { width: 100%; max-width: 206px; justify-self: center; }
 .ax-agent-crew__card { position: relative; padding: 10px 12px; border-radius: calc(var(--x-rl) - 2px); background: var(--x-surface); box-shadow: 0 0 0 1px var(--x-border), 0 1px 2px rgb(0 0 0 / .04); cursor: pointer; overflow: hidden; animation: ax-in .4s var(--x-ease) backwards; }
 .ax-agent-crew__branch[data-depth="1"] > .ax-agent-crew__card { animation-delay: 70ms; }
 .ax-agent-crew__branch[data-depth="2"] > .ax-agent-crew__card { animation-delay: 140ms; }

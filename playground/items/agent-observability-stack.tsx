@@ -1,0 +1,4 @@
+import { AgentObservabilityStack, type AgentSignal } from "../../src/components/agent-observability-stack";
+import type { Demo } from "../demos";
+const signals:AgentSignal[]=[{id:"pricing",title:"Pricing page",value:"80%",view:"lanes",facts:[{label:"2 handoffs"},{label:"6 min"}],agent:{id:"reviewer",name:"Reviewer"}},{id:"refund",title:"Refund errors are climbing",value:"8.4%",view:"trend",facts:[{label:"41 failed runs"}],agent:{id:"support",name:"Support agent"},color:"red"},{id:"limits",title:"Run limits",value:"96%",view:"limits",color:"amber"},{id:"health",title:"Agent health",value:"98.2%",view:"health",facts:[{label:"1,204 runs"}],time:"Last 18 h",color:"green"},{id:"spend",title:"Model spend",value:"$41.60",view:"columns",facts:[{label:"6.2M tokens"}],time:"Last 14 days"}];
+export default {component:AgentObservabilityStack,props:{signals},skip:["signals"]} satisfies Demo;

@@ -4,6 +4,7 @@
   "agent-thread": {"ThreadMessage": "AgentThreadThreadMessage"},
   "ai-chat-revenue": {"ChartFocus": "AiChatRevenueChartFocus"},
   "ai-chat-spend": {"ChartFocus": "AiChatSpendChartFocus"},
+  "decisions": {"DecisionAnswer": "DecisionsDecisionAnswer"},
   "client-context": {"ContextEntry": "ClientContextContextEntry"},
   "decision-card": {"Decision": "DecisionCardDecision"},
   "decision-tree": {"DecisionOption": "DecisionTreeDecisionOption", "Decision": "DecisionTreeDecision"},

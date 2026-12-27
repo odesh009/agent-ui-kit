@@ -48,7 +48,7 @@ export type AgentMetroMapProps = {
 };
 
 type Point = [number, number];
-const COLORS = ["blue", "orange", "green", "purple", "pink", "teal", "amber", "red"];
+const COLORS = ["blue", "purple", "teal", "orange", "pink", "indigo", "amber", "red"];
 const length = (p: Point[]) => p.slice(1).reduce((sum, q, i) => sum + Math.hypot(q[0] - p[i][0], q[1] - p[i][1]), 0);
 /** From a to b: straight, or with one stretch at 45° in the middle; `off` moves it aside of a line on the same way */
 function way(a: Point, b: Point, off: number): Point[] {
@@ -67,7 +67,7 @@ export function AgentMetroMap({ stations: given, lines: givenLines, onApprove, o
   const [open, setOpen] = useState<string | null>(null), [keyed, setKeyed] = useState(false), [hot, setHot] = useState<string | null>(null);
   const stations = given.filter((s, i) => Number.isFinite(s.col) && Number.isFinite(s.row) && given.findIndex((o) => o.id === s.id) === i), get = (id: string) => stations.find((s) => s.id === id);
   const minCol = Math.min(0, ...stations.map((s) => s.col)), minRow = Math.min(...stations.map((s) => s.row)), cols = Math.max(0, ...stations.map((s) => s.col)) - minCol, rows = Math.max(minRow, ...stations.map((s) => s.row)) - minRow;
-  const cw = clamp((width - 110) / Math.max(1, cols), 92, 170), rh = 78, W = cols * cw + 110, scale = Math.min(1, width / W), H = rows * rh + 108, left = Math.max(0, (width - W * scale) / 2), font = clamp(12 / scale, 12, 16);
+  const cw = clamp((width - 110) / Math.max(1, cols), 92, 170), rh = 94, W = cols * cw + 110, scale = Math.min(1, width / W), H = rows * rh + 150, left = Math.max(0, (width - W * scale) / 2), font = clamp(12 / scale, 12, 16);
   const point = (s: MetroStation): Point => [55 + (s.col - minCol) * cw, 50 + (s.row - minRow) * rh];
 
   const lines = givenLines.filter((l, i) => givenLines.findIndex((o) => o.id === l.id) === i).map((l, i) => {
@@ -152,11 +152,12 @@ export function AgentMetroMap({ stations: given, lines: givenLines, onApprove, o
 
 const css = /* css */ `
 .ax-agent-metro-map { display: block; width: 100%; container-type: inline-size; }
-.ax-agent-metro-map__card > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 44px; padding: 0 14px; }
+.ax-agent-metro-map__card { display: flex; flex-direction: column; }
+.ax-agent-metro-map__card > header { order: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 44px; padding: 0 14px; }
 .ax-agent-metro-map__card > header b { font-weight: 550; }
 .ax-agent-metro-map__card > header span { font-size: 12px; flex: none; }
 .ax-agent-metro-map .ax-agent-metro-map__empty { padding: 24px; text-align: center; color: var(--x-muted); }
-.ax-agent-metro-map__stage { position: relative; }
+.ax-agent-metro-map__stage { order: 2; position: relative; }
 .ax-agent-metro-map__map { position: absolute; top: 0; transform-origin: 0 0; }
 .ax-agent-metro-map__map > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .ax-agent-metro-map__map path { fill: none; stroke: currentColor; stroke-width: 5; stroke-linejoin: round; stroke-linecap: butt; }
@@ -176,9 +177,9 @@ const css = /* css */ `
 .ax-agent-metro-map__station > button[data-status="failed"] > span { color: var(--x-danger); }
 .ax-agent-metro-map__station > button[data-status="waiting"] > span { color: color-mix(in srgb, var(--x-amber) 80%, var(--x-ink)); }
 .ax-agent-metro-map__train { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: var(--x-surface); box-shadow: 0 0 0 2px currentColor, 0 3px 8px -2px rgb(0 0 0 / .3); offset-rotate: 0deg; pointer-events: none; transition: offset-distance .9s var(--x-ease), translate .3s, opacity .2s; }
-.ax-agent-metro-map__legend { display: flex; flex-wrap: wrap; gap: 2px 6px; padding: 8px 8px !important; border-top: 1px solid var(--x-border); }
+.ax-agent-metro-map__legend { order: 1; display: flex; flex-wrap: wrap; gap: 2px 6px; padding: 0 14px 8px !important; border-top: 0; }
 .ax-agent-metro-map__legend li { min-width: 0; max-width: 100%; transition: opacity .2s; }
-.ax-agent-metro-map__legend li > button { display: flex; align-items: center; gap: 7px; height: 28px; max-width: 100%; padding: 0 8px; border-radius: var(--x-r); font-size: 12px; }
+.ax-agent-metro-map__legend li > button { display: flex; align-items: center; gap: 7px; height: 26px; max-width: 100%; padding: 0 8px; border-radius: var(--x-r); background: var(--x-subtle); font-size: 12px; }
 .ax-agent-metro-map__legend li > button:is(:hover, [aria-expanded="true"]) { background: var(--x-hover); }
 .ax-agent-metro-map__legend li > button > i { width: 14px; height: 5px; border-radius: 3px; flex: none; }
 .ax-agent-metro-map__legend b { font-weight: 550; }

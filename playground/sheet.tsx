@@ -18,7 +18,7 @@ function Live({ slug }: { slug: string }) {
   return <Preview slug={slug} props={props} callbacks={callbacks} onProps={(change) => setProps((p) => ({ ...p, ...change }))} />;
 }
 await Promise.all(slugs.map(loadDemo));
-createRoot(document.getElementById("root")!).render(
+((globalThis as any).__agentUiSheetRoot ??= createRoot(document.getElementById("root")!)).render(
   <div style={{ columnWidth: w, columnGap: 16, padding: 12 }}>
     {slugs.map((slug) => (
       <div key={slug} data-slug={slug} style={{ breakInside: "avoid", marginBottom: 16, width: w, maxWidth: "100%", border: "1px dashed #8886", padding: 8, boxSizing: "border-box" }}>

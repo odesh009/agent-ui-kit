@@ -1,4 +1,5 @@
 "use client";
+import { branch as route } from "../lib/branch";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AxButton, Icon, Live, Styles, cx, useControllable, useWidth } from "../lib/core";
 import { AgentStyles, PixelMark, formatDuration, formatMoney, useNow } from "../lib/agent";
@@ -46,7 +47,7 @@ export type AgentTreeProps = {
 
 type Node = { a: TreeAgent; parent: Node | null; kids: Node[]; depth: number; cost: number; live: boolean };
 type Spot = { x: number; y: number; w: number };
-const H = 76, GAP = 12;
+const H = 106, GAP = 14;
 const WORD = { queued: "Queued", running: "Running", waiting: "Needs you", done: "Done", failed: "Failed", stopped: "Stopped" };
 const NONE: string[] = [];
 
@@ -76,16 +77,19 @@ export function AgentTree({ root: data, collapsed, defaultCollapsed = NONE, onCo
   const link = (n: Node) => (n.parent ? connector(spots.get(n.parent.a.id)!, spots.get(n.a.id)!, wide && n.depth === 1) : "");
   useEffect(() => {
     const here = new Set(shown.map((n) => n.a.id)), left = before.current.filter((o) => !here.has(o.node.a.id));
-    if (!left.length) return;
+    if (!left.length) { setGhosts(old => old.length ? [] : old); return; }
     const list = left.map((o, i) => ({ ...o, key: `${o.node.a.id}~${++run.current}`, i: left.length - 1 - i }));
-    setGhosts((old) => [...old, ...list]);
+    setGhosts(list);
     const timer = setTimeout(() => setGhosts((old) => old.filter((g) => !list.includes(g))), 320 + left.length * 45);
     return () => clearTimeout(timer);
   }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { before.current = shown.map((node) => ({ node, spot: spots.get(node.a.id)!, line: link(node) })); });
   const known = useRef(new Set<string>());
+  // Keep stagger offsets stable across timer ticks and ResizeObserver updates.
+  const delays = useRef(new Map<string, number>());
   const fresh = shown.filter((n) => !known.current.has(n.a.id));
-  useEffect(() => { known.current = new Set(shown.map((n) => n.a.id)); }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
+  const delay = (n: Node) => delays.current.get(n.a.id) ?? Math.max(0, fresh.indexOf(n));
+  useEffect(() => { delays.current = new Map(shown.map(n => [n.a.id, delay(n)])); known.current = new Set(shown.map((n) => n.a.id)); }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const card = (n: Node, spot: Spot, ghost?: number) => {
     const { a } = n, kids = n.kids.length, open = !folded.includes(a.id), from = Number(a.started), until = a.ended === undefined ? now : Number(a.ended);
@@ -93,16 +97,19 @@ export function AgentTree({ root: data, collapsed, defaultCollapsed = NONE, onCo
     const act = (a.status === "waiting" && (a.ask || onResolve)) || (a.status === "failed" && (a.error || onResolve));
     const status = <><Glyph status={a.status} />{WORD[a.status]}</>;
     return (
-      <div className="ax-agent-tree__card" data-status={a.status} data-gone={ghost !== undefined || undefined} data-click={!!onSelect || undefined} inert={ghost !== undefined} style={{ "--x": `${spot.x}px`, "--y": `${spot.y}px`, width: spot.w, "--i": ghost ?? Math.max(0, fresh.indexOf(n)) } as CSSProperties}>
+      <div className="ax-agent-tree__card" data-port={kids && open ? wide && !n.depth ? "center" : "side" : undefined} data-status={a.status} data-gone={ghost !== undefined || undefined} data-click={!!onSelect || undefined} inert={ghost !== undefined} style={{ "--x": `${spot.x}px`, "--y": `${spot.y}px`, width: spot.w, "--port": `${Math.min(18, ((spots.get(n.kids[0]?.a.id)?.x ?? spot.x) - spot.x) * .65)}px`, "--i": ghost ?? delay(n) } as CSSProperties}>
         <div className="ax-agent-tree__name">
           {a.avatar ? <span className="ax-agent-tree__avatar" aria-hidden="true">{a.avatar}</span> : <PixelMark id={a.id} size={16} active={a.status === "running"} />}
+          <div className="ax-agent-tree__identity">
           {onSelect ? <button type="button" className="ax-cut" onClick={() => onSelect(a)}>{a.name}</button> : <b className="ax-cut" title={a.name}>{a.name}</b>}
           {a.model && <small className="ax-cut ax-muted">{a.model}</small>}
-          {kids > 0 && <button type="button" className="ax-agent-tree__fold ax-num" data-open={open || undefined} aria-label={`${open ? "Hide" : "Show"} ${kids} sub-agent${kids === 1 ? "" : "s"} of ${a.name}`} onClick={() => setFolded(open ? [...folded, a.id] : folded.filter((id) => id !== a.id))}>{!open && kids}<Icon name="chevron" size={13} /></button>}
+
+          </div>
+          {act ? <button type="button" className="ax-agent-tree__status" aria-expanded={asked === a.id} aria-haspopup="dialog" onClick={(e) => { anchor.current = e.currentTarget; setAsked(asked === a.id ? null : a.id); }}>{status}</button> : <span className="ax-agent-tree__status">{status}</span>}
         </div>
         <div className="ax-agent-tree__task ax-muted">{!!a.tools?.length && <span className="ax-agent-tree__tools" aria-hidden="true">{a.tools.slice(0, 3).map((t, i) => <i key={i}>{t}</i>)}</span>}<span className="ax-cut" title={a.task}>{a.task}</span></div>
         <div className="ax-agent-tree__foot ax-num">
-          {act ? <button type="button" className="ax-agent-tree__status" aria-expanded={asked === a.id} aria-haspopup="dialog" onClick={(e) => { anchor.current = e.currentTarget; setAsked(asked === a.id ? null : a.id); }}>{status}</button> : <span className="ax-agent-tree__status">{status}</span>}
+          {kids > 0 && <button type="button" className="ax-agent-tree__fold ax-num" data-open={open || undefined} aria-label={`${open ? "Hide" : "Show"} ${kids} sub-agent${kids === 1 ? "" : "s"} of ${a.name}`} onClick={() => setFolded(open ? [...folded, a.id] : folded.filter((id) => id !== a.id))}>{kids}<Icon name="chevron" size={13} /></button>}
           <span className="ax-muted" suppressHydrationWarning>{n.cost > 0 && <span className={n.live ? "ax-shimmer" : undefined}>{formatCost(n.cost)}</span>}{n.cost > 0 && spent && " · "}{spent}</span>
         </div>
       </div>
@@ -126,7 +133,7 @@ export function AgentTree({ root: data, collapsed, defaultCollapsed = NONE, onCo
       <div className="ax-agent-tree__bar"><b className="ax-cut">{title}</b><span className="ax-num ax-muted">{totals} · <span className={top.live ? "ax-shimmer" : undefined}>{formatCost(top.cost)}</span></span></div>
       <div ref={stage} className="ax-agent-tree__stage" style={{ height }}>
         <svg width="100%" height={height} aria-hidden="true">
-          {shown.map((n) => n.parent && <path key={n.a.id} d={link(n)} pathLength={1} data-off={n.a.status === "queued" || n.a.status === "stopped" || undefined} style={{ d: `path("${link(n)}")`, "--i": Math.max(0, fresh.indexOf(n)) } as CSSProperties} />)}
+          {shown.map((n) => n.parent && <path key={n.a.id} d={link(n)} pathLength={1} data-off={n.a.status === "queued" || n.a.status === "stopped" || undefined} style={{ d: `path("${link(n)}")`, "--i": delay(n) } as CSSProperties} />)}
           {ghosts.map((g) => g.line && <path key={g.key} d={g.line} pathLength={1} data-gone="" style={{ "--i": g.i } as CSSProperties} />)}
         </svg>
         <div role="tree" aria-label={title}>{branch(top)}</div>
@@ -168,28 +175,28 @@ function arrange(top: Node, folded: Set<string>, width: number) {
   const kids = (n: Node) => (folded.has(n.a.id) ? [] : n.kids);
   const deep = (n: Node): number => Math.max(0, ...kids(n).map((k) => 1 + deep(k)));
   const first = kids(top), cols = first.length, below = Math.max(0, ...first.map(deep));
-  const each = (width - (cols - 1) * 16) / Math.max(1, cols), wide = width >= 560 && cols > 0 && each - below * 20 >= 160;
-  const indent = wide ? 20 : Math.min(20, (width * 0.3) / Math.max(1, deep(top)));
-  const w = Math.floor(wide ? Math.min(250, each - below * indent) : Math.min(340, width - deep(top) * indent));
+  const each = (width - (cols - 1) * 16) / Math.max(1, cols), wide = width >= 560 && cols > 0 && each - below * 28 >= 160;
+  const indent = wide ? 28 : Math.min(28, (width * 0.3) / Math.max(1, deep(top)));
+  const w = Math.floor(wide ? Math.min(206, each - below * indent) : Math.min(340, width - deep(top) * indent));
   const hang = (n: Node, x: number, y: number): number => {
     shown.push(n);
     spots.set(n.a.id, { x, y, w });
     return kids(n).reduce((at, k) => hang(k, x + indent, at), y + H + GAP);
   };
   if (!wide) return { spots, shown, wide, height: hang(top, 0, 0) - GAP };
-  const slot = w + below * indent, gap = cols > 1 ? Math.min(28, (width - cols * slot) / (cols - 1)) : 0, all = cols * slot + (cols - 1) * gap, left = (width - all) / 2;
+  const slot = w + below * indent, gap = cols > 1 ? Math.min(40, (width - cols * slot) / (cols - 1)) : 0, all = cols * slot + (cols - 1) * gap, left = (width - all) / 2;
   shown.push(top);
-  spots.set(top.a.id, { x: (width - w) / 2, y: 0, w });
+  spots.set(top.a.id, { x: (width - slot) / 2, y: 0, w });
   const ends = first.map((n, i) => hang(n, left + i * (slot + gap), H + 40));
   return { spots, shown, wide, height: Math.max(...ends) - GAP };
 }
 function connector(p: Spot, s: Spot, wide: boolean) {
   if (wide) {
     const x1 = p.x + p.w / 2, x2 = s.x + s.w / 2;
-    return `M${x1} ${H}C${x1} ${H + 26} ${x2} ${H + 14} ${x2} ${s.y}`;
+    return route(x1, p.y + H, x2, s.y, 6);
   }
-  const x = p.x + Math.min(10, (s.x - p.x) / 2), y = s.y + H / 2, r = Math.min(8, s.x - x);
-  return `M${x} ${p.y + H}C${x} ${p.y + H + 4} ${x} ${y - r - 4} ${x} ${y - r}C${x} ${y} ${x + r / 2} ${y} ${s.x} ${y}`;
+  const x = p.x + Math.min(18, (s.x - p.x) * .65), y = s.y + 18, r = Math.min(6, s.x - x);
+  return `M${x} ${p.y + H}V${y-r}Q${x} ${y} ${x+r} ${y}H${s.x}`;
 }
 
 const css = /* css */ `
@@ -207,13 +214,13 @@ const css = /* css */ `
 .ax-agent-tree__card[data-click]:hover { background: color-mix(in srgb, var(--x-ink) 2.5%, var(--x-surface)); }
 .ax-agent-tree__card:is([data-status="queued"], [data-status="stopped"]) > :not(:last-child) { opacity: .6; }
 .ax-agent-tree__name { display: flex; align-items: center; gap: 6px; min-width: 0; line-height: 18px; }
-.ax-agent-tree__card[data-click] .ax-agent-tree__name > button:first-of-type::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
-.ax-agent-tree__card[data-click] .ax-agent-tree__name > button:first-of-type:focus-visible { outline: 0; }
-.ax-agent-tree__card[data-click] .ax-agent-tree__name > button:first-of-type:focus-visible::after { outline: 2px solid var(--x-focus); }
+.ax-agent-tree__card[data-click] .ax-agent-tree__identity > button::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
+.ax-agent-tree__card[data-click] .ax-agent-tree__identity > button:focus-visible { outline: 0; }
+.ax-agent-tree__card[data-click] .ax-agent-tree__identity > button:focus-visible::after { outline: 2px solid var(--x-focus); }
 .ax-agent-tree__name small { font-size: 11.5px; flex: 0 1000 auto; }
 .ax-agent-tree__avatar { display: grid; width: 16px; height: 16px; flex: none; place-items: center; overflow: hidden; border-radius: 4px; }
 .ax-agent-tree__avatar > * { max-width: 100%; max-height: 100%; }
-.ax-agent-tree__name .ax-agent-tree__fold { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 1px; flex: none; min-width: 20px; height: 20px; padding: 0 3px; margin-inline-start: auto; margin-right: -4px; border-radius: 5px; color: var(--x-muted); font-size: 11.5px; font-weight: 500; }
+.ax-agent-tree__foot .ax-agent-tree__fold { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 1px; flex: none; min-width: 20px; height: 20px; padding: 0 3px; margin-right: -4px; border-radius: 5px; color: var(--x-muted); font-size: 11.5px; font-weight: 500; }
 .ax-agent-tree__fold:hover { background: var(--x-subtle); color: var(--x-ink); }
 .ax-agent-tree__fold svg { transition: transform .25s var(--x-ease); transform: rotate(-90deg); }
 .ax-agent-tree__fold[data-open] svg { transform: none; }
@@ -222,7 +229,7 @@ const css = /* css */ `
 .ax-agent-tree__tools i { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 5px; background: var(--x-surface); box-shadow: 0 0 0 1px var(--x-border); overflow: hidden; }
 .ax-agent-tree__tools i + i { margin-inline-start: -4px; }
 .ax-agent-tree__tools i > * { max-width: 13px; max-height: 13px; }
-.ax-agent-tree__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; line-height: 17px; white-space: nowrap; }
+.ax-agent-tree__foot { display: flex; align-items: center; flex-direction: row-reverse; justify-content: space-between; gap: 8px; font-size: 11.5px; line-height: 17px; white-space: nowrap; }
 .ax-agent-tree__status { display: inline-flex; align-items: center; gap: 4px; color: var(--x-muted); font-weight: 500; }
 button.ax-agent-tree__status { position: relative; z-index: 1; padding: 0 6px; margin: 0 -2px 0 -4px; border-radius: 5px; color: color-mix(in srgb, var(--x-amber) 72%, var(--x-ink)); background: color-mix(in srgb, var(--x-amber) 14%, transparent); }
 [data-status="failed"] .ax-agent-tree__status { color: var(--x-danger); }
@@ -231,6 +238,17 @@ button.ax-agent-tree__status { position: relative; z-index: 1; padding: 0 6px; m
 [data-status="waiting"] .ax-agent-tree__status { color: color-mix(in srgb, var(--x-amber) 72%, var(--x-ink)); }
 .ax-agent-tree__spin { width: 11px; height: 11px; border-radius: 50%; border: 1.75px solid color-mix(in srgb, var(--x-blue) 22%, transparent); border-top-color: var(--x-blue); animation: ax-spin .9s linear infinite; }
 .ax-agent-tree__answers { display: flex; gap: 6px; }
+.ax-agent-tree__identity { display: grid; min-width: 0; line-height: 15px; font-size: 13px; }
+.ax-agent-tree__identity button { text-align: left; }
+.ax-agent-tree__name .ax-agent-tree__status { flex: none; align-self: flex-start; font-size: 11px; line-height: 16px; padding: 0 4px; border-radius: 4px; margin: 0 0 0 auto; }
+.ax-agent-tree__card[data-status="running"] .ax-agent-tree__status { color: var(--x-blue); background: color-mix(in srgb, var(--x-blue) 10%, transparent); }
+.ax-agent-tree__card[data-status="done"] .ax-agent-tree__status { color: var(--x-green); background: color-mix(in srgb, var(--x-green) 10%, transparent); }
+.ax-agent-tree__task { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; height: 32px; line-height: 16px; }
+.ax-agent-tree__task .ax-cut { display: inline; white-space: normal; overflow-wrap: anywhere; }
+.ax-agent-tree__task .ax-agent-tree__tools { display: inline-flex; vertical-align: middle; margin-right: 6px; }
+.ax-agent-tree__foot > span { margin-right: auto; }
+.ax-agent-tree__card[data-port]::before { content: ""; position: absolute; bottom: -3px; left: var(--port); transform: translateX(-50%); width: 6px; height: 6px; border-radius: 50%; background: var(--x-surface); border: 1.5px solid var(--link); }
+.ax-agent-tree__card[data-port="center"]::before { left: 50%; }
 @keyframes ax-agent-tree-draw { from { stroke-dashoffset: 1; opacity: 0; } 10% { opacity: 1; } to { stroke-dashoffset: 0; } }
 @keyframes ax-agent-tree-in { from { opacity: 0; transform: translate(var(--x), calc(var(--y) + 8px)); } }
 @keyframes ax-agent-tree-out { to { opacity: 0; transform: translate(var(--x), calc(var(--y) - 6px)); } }

@@ -71,15 +71,11 @@ export function AgentStateMachine({ states: given, transitions, current, agent, 
   // Room widens the gaps, too little of it narrows them, then the whole drawing scales
   const gap = cols > 1 ? Math.min(150, Math.max(64, (width - LEFT - RIGHT - cols * W) / (cols - 1))) : 0;
   const natural = LEFT + RIGHT + cols * W + (cols - 1) * gap;
-  const fits = width / natural, scale = fits >= 1 ? 1 : Math.max(0.8, fits), scrolls = fits < 0.8;
-  // Smaller than this no one can read it: then it scrolls, and the current state stays in view
-  useEffect(() => {
-    const el = stage.current?.querySelector<HTMLElement>("[data-on]");
-    if (scrolls && el) stage.current!.scrollTo({ left: (el.offsetLeft + el.offsetWidth / 2) * scale - width / 2, behavior: reduced ? "auto" : "smooth" });
-  }, [current, scrolls, width, scale]);
+  const scale = Math.min(1, width / natural);
   const { shapes, height } = useMemo(() => route(states, edges, place, gap), [states, edges, place, gap]);
   const at = (id: string) => ({ x: LEFT + place.get(id)!.col * (W + gap), y: shapes.top + place.get(id)!.row * ROW });
   const now = states.find((s) => s.id === current);
+  const transitionCount = edges.reduce((total, edge) => total + Math.max(0, edge.t.count ?? 0), 0);
 
   const before = useRef(current);
   useEffect(() => {
@@ -112,10 +108,11 @@ export function AgentStateMachine({ states: given, transitions, current, agent, 
           {agent && <PixelMark id={agent.id ?? agent.name} color="blue" active={!!now && now.kind !== "final"} />}
           <b className="ax-cut">{title ?? agent!.name}</b>
           {agent?.model && <span className="ax-agent-state-machine__model ax-muted">{agent.logo}<span className="ax-cut">{agent.model}</span></span>}
-          {now && <span className="ax-agent-state-machine__now ax-cut ax-in" key={now.id} data-kind={now.kind}>{now.label}</span>}
+          <span className="ax-agent-state-machine__summary ax-muted ax-num">{transitionCount} {transitionCount === 1 ? "transition" : "transitions"}</span>
+          {now && <span className="ax-agent-state-machine__now ax-cut ax-in" key={now.id} data-kind={now.kind}><i />{now.kind === "waiting" ? "Waiting" : now.kind === "final" ? "Done" : "Running"} · {now.label}</span>}
         </div>
       )}
-      <div ref={stage} className="ax-agent-state-machine__stage" data-scrolls={scrolls || undefined} style={{ height: height * scale }}>
+      <div ref={stage} className="ax-agent-state-machine__stage" style={{ height: height * scale }}>
         {!states.length && <p className="ax-muted">No states yet</p>}
         <div className="ax-agent-state-machine__plane" style={{ width: natural, height, transform: `scale(${scale})`, marginLeft: Math.max(0, (width - natural) / 2) }}>
           <svg width={natural} height={height} aria-hidden="true">
@@ -138,7 +135,7 @@ export function AgentStateMachine({ states: given, transitions, current, agent, 
               <button type="button" key={s.id} className="ax-agent-state-machine__state" data-kind={s.kind} data-on={on || undefined} style={{ left: x, top: y, "--tint": tint, "--i": i } as CSSProperties} {...point(s.id)}
                 aria-expanded={open?.key === `s:${s.id}`} aria-label={[s.label || "Untitled", on && "current state", visits && `entered ${visits.toLocaleString("en-US")} time${visits === 1 ? "" : "s"}`, spent && `${spent} spent here`].filter(Boolean).join(", ")} onClick={(e) => toggle(e, `s:${s.id}`, { state: s })}>
                 <span className="ax-agent-state-machine__title"><i>{on && s.kind !== "final" && s.kind !== "waiting" ? <PixelMark id={agent?.id ?? agent?.name ?? s.id} color="currentColor" size={12} active /> : <Icon name={on && s.kind === "final" ? "check" : GLYPH[s.kind ?? "normal"]} size={12} />}</i><span className="ax-cut" dir="auto">{s.label || "Untitled"}</span></span>
-                <span className="ax-agent-state-machine__foot ax-num"><span>{[spent, visits && (visits >= 10_000 ? `${formatCompact(visits)}×` : times(visits))].filter(Boolean).join(" · ") || (on ? "Now" : "–")}</span>
+                <span className="ax-agent-state-machine__foot ax-num"><span>{[spent, visits && (visits >= 10_000 ? `${formatCompact(visits)}×` : times(visits))].filter(Boolean).join(" · ") || "Not reached"}</span>
                   {shownTools.length > 0 && <span className="ax-agent-state-machine__tools">{shownTools.map((t, j) => <i key={j}>{t.logo ?? t.name.charAt(0)}</i>)}{shownTools.length < tools.length && <i>+{tools.length - shownTools.length}</i>}</span>}
                 </span>
               </button>
@@ -221,17 +218,22 @@ function route(states: MachineState[], edges: Edge[], place: Map<string, Spot>, 
     const a = place.get(t.from)!, b = place.get(t.to)!;
     const ax = LEFT + a.col * (W + gap), bx = LEFT + b.col * (W + gap), ay = a.row * ROW, by = b.row * ROW;
     let p: [Point, Point, Point, Point];
+    let direction: "loop" | "vertical" | "forward" | "return";
     if (t.from === t.to) {
+      direction = "loop";
       const free = !filled.has(`${a.col}:${a.row + 1}`) && a.row > 0, y = free ? ay + H : ay, dir = free ? 1 : -1, x = ax + W / 2 + port(t.from, "loop") * 8;
       if (dir < 0 && a.row === 0) over = Math.max(over, 38); else under = Math.max(under, 38);
       p = [{ x: x - 17, y }, { x: x - 30, y: y + dir * 44 }, { x: x + 30, y: y + dir * 44 }, { x: x + 17, y }];
     } else if (a.col === b.col) {
+      direction = "vertical";
       const down = b.row > a.row, x = ax + W / 2 + (down ? -24 : 24) + port(t.from, down ? "s" : "n") * 12;
       p = down ? [{ x, y: ay + H }, { x, y: ay + H + 24 }, { x, y: by - 24 }, { x, y: by }] : [{ x, y: ay }, { x, y: ay - 24 }, { x, y: by + H + 24 }, { x, y: by + H }];
     } else if (b.col > a.col && !(a.row === b.row && between(a.row, a.col, b.col))) {
+      direction = "forward";
       const y1 = ay + H / 2 + port(t.from, "e") * 9, y2 = by + H / 2 + port(t.to, "w") * 9, bend = Math.max(30, (bx - ax - W) / 2);
       p = [{ x: ax + W, y: y1 }, { x: ax + W + bend, y: y1 }, { x: bx - bend, y: y2 }, { x: bx, y: y2 }];
     } else {
+      direction = "return";
       const back = b.col < a.col, clear = (s: Spot) => { for (let r = 0; r < s.row; r++) if (filled.has(`${s.col}:${r}`)) return false; return true; };
       const top = clear(a) && clear(b), nth = port("", top ? "over" : "under"), lift = 44 + nth * 20 + Math.abs(a.col - b.col) * 6;
       const y1 = top ? ay : ay + H, y2 = top ? by : by + H, edgeY = top ? Math.min(y1, y2) - lift : Math.max(y1, y2) + lift;
@@ -239,27 +241,43 @@ function route(states: MachineState[], edges: Edge[], place: Map<string, Spot>, 
       if (top) over = Math.max(over, -Math.min(0, edgeY) * 0.75 + 12); else under = Math.max(under, (edgeY - ((rows - 1) * ROW + H)) * 0.75 + 12);
       p = [{ x: x1, y: y1 }, { x: x1, y: edgeY }, { x: x2, y: edgeY }, { x: x2, y: y2 }];
     }
-    return { key, t, p };
+    return { key, t, p, direction };
   });
   const top = over + 14;
-  const list = raw.map(({ key, t, p }) => {
+  const list = raw.map(({ key, t, p, direction }) => {
     const q = p.map((o) => ({ x: o.x, y: o.y + top }));
     const [a, b, c, d] = q;
     const angle = (Math.atan2(d.y - c.y, d.x - c.x) * 180) / Math.PI;
-    return { key, t, path: `M${a.x} ${a.y}C${b.x} ${b.y} ${c.x} ${c.y} ${d.x} ${d.y}`, tip: { ...d, angle }, label: { x: (a.x + 3 * b.x + 3 * c.x + d.x) / 8, y: (a.y + 3 * b.y + 3 * c.y + d.y) / 8 } };
+    let path: string;
+    let label: Point;
+    if (direction === "forward") {
+      const middle = (a.x + d.x) / 2;
+      path = `M${a.x} ${a.y}H${middle}V${d.y}H${d.x}`;
+      label = { x: middle, y: (a.y + d.y) / 2 };
+    } else if (direction === "vertical") {
+      path = `M${a.x} ${a.y}V${d.y}`;
+      label = { x: a.x, y: (a.y + d.y) / 2 };
+    } else {
+      path = `M${a.x} ${a.y}V${b.y}H${c.x}V${d.y}${direction === "loop" ? `H${d.x}` : ""}`;
+      label = { x: (a.x + c.x) / 2, y: b.y };
+    }
+    return { key, t, path, tip: { ...d, angle }, label };
   });
   return { shapes: { list, top }, height: states.length ? top + (rows - 1) * ROW + H + Math.max(under, 0) + 14 : 40 };
 }
 
 const css = /* css */ `
-.ax-agent-state-machine { width: 100%; }
+.ax-agent-state-machine { width: 100%; container-type: inline-size; }
 .ax-agent-state-machine__head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--x-border); }
 .ax-agent-state-machine__head b, .ax-agent-state-machine__card b { font-weight: 600; }
 .ax-agent-state-machine__model { display: inline-flex; align-items: center; gap: 5px; min-width: 0; font-size: 12px; }
 .ax-agent-state-machine__model svg { width: 14px; height: 14px; flex: none; }
-.ax-agent-state-machine__now { margin-inline-start: auto; font-size: 12px; font-weight: 500; }
+.ax-agent-state-machine__summary { margin-inline-start: auto; font-size: 11px; white-space: nowrap; }
+.ax-agent-state-machine__now { display: flex; align-items: center; gap: 5px; padding: 3px 7px; border-radius: 5px; background: color-mix(in srgb, var(--x-blue) 13%, transparent); color: var(--x-blue); font-size: 11px; font-weight: 500; white-space: nowrap; }
+.ax-agent-state-machine__now i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 .ax-agent-state-machine__now[data-kind="waiting"] { color: color-mix(in srgb, var(--x-amber) 80%, var(--x-ink)); }
-.ax-agent-state-machine__stage { margin: 12px; overflow: visible; } .ax-agent-state-machine__stage[data-scrolls] { box-sizing: content-box; padding: 6px 0; margin: 6px 12px; overflow: auto hidden; scrollbar-width: thin; }
+@container (max-width: 500px) { .ax-agent-state-machine__summary { display: none; } }
+.ax-agent-state-machine__stage { margin: 12px; overflow: visible; }
 .ax-agent-state-machine__plane { position: relative; transform-origin: 0 0; }
 .ax-agent-state-machine__plane > svg { position: absolute; inset: 0; overflow: visible; }
 .ax-agent-state-machine__plane svg path { fill: none; }

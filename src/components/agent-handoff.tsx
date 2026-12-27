@@ -1,4 +1,5 @@
 "use client";
+import { branch as route } from "../lib/branch";
 import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { AgentStyles, PixelMark, useBoxes, type Box } from "../lib/agent";
 import { AxButton, Fold, Icon, Live, Styles, cx, useReducedMotion, useWidth, type IconName } from "../lib/core";
@@ -61,7 +62,7 @@ const Status = ({ status }: { status: HandoffTask["status"] }) => <span classNam
 export function AgentHandoff({ agents, handoffs, tasks = [], onAssign, onRestore, className }: AgentHandoffProps) {
   const uid = useId();
   const root = useRef<HTMLDivElement>(null), relay = useRef<HTMLDivElement>(null);
-  const flat = useWidth(root, 760) >= 620, reduced = useReducedMotion();
+  const flat = useWidth(root, 760) >= Math.max(560, agents.length * 184), reduced = useReducedMotion();
   const boxes = useBoxes(relay, [agents, handoffs.length, flat]);
   const [old, setOld] = useState(() => new Set(handoffs.map((h) => h.id)));
   const [open, setOpen] = useState<string | null>(null), [why, setWhy] = useState<string | null>(null);
@@ -104,16 +105,18 @@ export function AgentHandoff({ agents, handoffs, tasks = [], onAssign, onRestore
   const path = (i: number) => {
     const a: Box | undefined = boxes[`a${i}`], c: Box | undefined = boxes[`c${i}`], b: Box | undefined = boxes[`a${i + 1}`];
     if (!a || !b || !c) return ["", ""];
-    const mid = c.x + c.w / 2, r = 12;
+    const mid = c.x + c.w / 2;
     if (!flat) return [`M${mid} ${a.y + a.h}V${c.y}`, `M${mid} ${c.y + c.h}V${b.y}`];
-    const y = a.y + 26;
-    return [`M${a.x + a.w} ${y}H${mid - 5 - r}Q${mid - 5} ${y} ${mid - 5} ${y + r}V${c.y}`, `M${mid + 5} ${c.y}V${y + r}Q${mid + 5} ${y} ${mid + 5 + r} ${y}H${b.x}`];
+    return [
+      route(a.x + a.w / 2, a.y + a.h, mid - 12, c.y),
+      route(mid + 12, c.y, b.x + b.w / 2, b.y + b.h),
+    ];
   };
   const agentCard = (a: HandoffAgent, i: number) => {
     const mine = tasks.filter((t) => t.agent === a.id && t.status !== "todo"), now = mine.find((t) => t.status === "working") ?? mine[mine.length - 1];
     const waiting = i === 0 ? tasks.filter((t) => t.status === "todo") : [], line = now ?? waiting[0], id = `agent:${a.id}`, ok = can(a.id);
     return (
-      <div key={a.id} data-node={`a${i}`} data-agent={a.id} className="ax-agent-handoff__agent" data-can={ok || undefined} data-over={(ok && held?.over === a.id) || undefined} data-past={(lifted && !ok) || undefined}>
+      <div key={a.id} data-node={`a${i}`} data-agent={a.id} style={flat ? { gridColumn: `${2*i+1} / span 2`, gridRow: 1 } : undefined} className="ax-agent-handoff__agent" data-can={ok || undefined} data-over={(ok && held?.over === a.id) || undefined} data-past={(lifted && !ok) || undefined}>
         <div className="ax-agent-handoff__name">{a.avatar ? <span className="ax-agent-handoff__avatar">{a.avatar}</span> : <PixelMark id={a.id} size={18} active={now?.status === "working"} />}<b className="ax-cut" title={a.name}>{a.name}</b>{a.model && <small className="ax-cut">{a.model}</small>}</div>
         {a.description && <p className="ax-cut" title={a.description}>{a.description}</p>}
         {line ? <button type="button" className="ax-agent-handoff__task" aria-expanded={open === id} aria-controls={`${uid}-${id}`} onClick={() => setOpen(open === id ? null : id)}>{line.logo && <span className="ax-agent-handoff__logo">{line.logo}</span>}<span className="ax-cut" title={line.title}>{line.title}</span><Status status={line.status} /></button> : <p className="ax-agent-handoff__task ax-muted">Nothing yet</p>}
@@ -148,12 +151,16 @@ export function AgentHandoff({ agents, handoffs, tasks = [], onAssign, onRestore
     <div ref={root} className={cx("ax ax-agent-handoff", className)} data-lifted={!!lifted || undefined} onKeyDown={(e) => { if (e.key === "Escape" && held) { e.stopPropagation(); setHeld(null); } }}>
       <Styles id="agent-handoff" css={css} /><AgentStyles />
       {!agents.length && <p className="ax-muted">No agents yet</p>}
-      <div ref={relay} className="ax-agent-handoff__relay" data-stack={!flat || undefined} style={{ "--n": agents.length } as CSSProperties}>
+      <div ref={relay} className="ax-agent-handoff__relay" data-single={agents.length < 2 || undefined} data-stack={!flat || undefined} style={{ "--n": Math.max(1, agents.length) } as CSSProperties}>
         <svg className="ax-agent-handoff__lines" aria-hidden="true">
           {agents.slice(1).map((a, i) => { const p = path(i), fresh = reduced ? undefined : handoffs.filter((h) => !old.has(h.id)).find((h) => column(h) === i);
-            return <g key={a.id}><path d={p[0]} /><path d={p[1]} />{fresh && p.flatMap((d, half) => [0.12, 0.24, 0.4].map((l) => <path key={`${fresh.id}${half}${l}`} d={d} pathLength={1} strokeDasharray={`${l} 3`} className="ax-agent-handoff__light" style={{ "--l": l, animationDelay: `${half * 900}ms` } as CSSProperties} />))}</g>; })}
+            return <g key={a.id}><path d={p[0]} /><path d={p[1]} />
+              {flat && p[0] && [-12, 12].map(offset => {
+                const c = boxes[`c${i}`];
+                return <circle key={offset} cx={c.x + c.w / 2 + offset} cy={c.y} r={3} fill="var(--x-surface)" stroke="color-mix(in srgb, var(--x-blue) 55%, var(--x-surface))" strokeWidth={1.5} />;
+              })}{fresh && p.flatMap((d, half) => [0.12, 0.24, 0.4].map((l) => <path key={`${fresh.id}${half}${l}`} d={d} pathLength={1} strokeDasharray={`${l} 3`} className="ax-agent-handoff__light" style={{ "--l": l, animationDelay: `${half * 900}ms` } as CSSProperties} />))}</g>; })}
         </svg>
-        {agents.map((a, i) => { const cards = handoffs.filter((h) => column(h) === i).reverse(); return [agentCard(a, i), i < agents.length - 1 && <ul key={`c${a.id}`} data-node={`c${i}`} className="ax-agent-handoff__column" aria-label={`From ${a.name} to ${agents[i + 1].name}`}>{cards.map(handoffCard)}{!cards.length && <li className="ax-agent-handoff__none">Nothing handed over yet</li>}</ul>]; })}
+        {agents.map((a, i) => { const cards = handoffs.filter((h) => column(h) === i).reverse(); return [agentCard(a, i), i < agents.length - 1 && <ul key={`c${a.id}`} data-node={`c${i}`} style={flat ? { gridColumn: `${2*i+2} / span 2`, gridRow: 2 } : undefined} className="ax-agent-handoff__column" aria-label={`From ${a.name} to ${agents[i + 1].name}`}>{cards.map(handoffCard)}{!cards.length && <li className="ax-agent-handoff__none">Nothing handed over yet</li>}</ul>]; })}
       </div>
       {lifted && !held?.drag && <p className="ax-agent-handoff__hint">Choose an agent for {lifted.task} <AxButton onClick={() => setHeld(null)}>Cancel</AxButton></p>}
       <Live>{said}</Live>
@@ -164,11 +171,13 @@ export function AgentHandoff({ agents, handoffs, tasks = [], onAssign, onRestore
 const css = /* css */ `
 .ax-agent-handoff { width: 100%; container-type: inline-size; }
 .ax-agent-handoff__relay { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-flow: column; grid-auto-columns: minmax(0, 1.1fr); column-gap: 16px; align-items: start; }
-.ax-agent-handoff__relay:not([data-stack]) { grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); }
+.ax-agent-handoff__relay:not([data-stack]) { grid-template-columns: repeat(calc(2 * var(--n)), minmax(0, 1fr)); align-items: stretch; }
 .ax-agent-handoff__relay[data-stack] { grid-auto-flow: row; row-gap: 22px; }
 .ax-agent-handoff__lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
-.ax-agent-handoff__lines path { fill: none; stroke: var(--x-border2); stroke-width: 1.5; }
+.ax-agent-handoff__lines path { fill: none; stroke: color-mix(in srgb, var(--x-blue) 50%, var(--x-surface)); stroke-width: 1.35; stroke-linecap: round; }
 .ax-agent-handoff__lines .ax-agent-handoff__light { stroke: var(--x-blue); stroke-width: 2.5; opacity: .4; stroke-dashoffset: calc(var(--l) - 1.5); filter: drop-shadow(0 0 4px var(--x-blue)); animation: ax-agent-handoff-light .7s ease-in-out backwards; }
+.ax-agent-handoff__relay:not([data-stack],[data-single]) .ax-agent-handoff__agent::after { content: ""; position: absolute; left: 50%; width: 6px; height: 6px; border: 1.5px solid color-mix(in srgb, var(--x-blue) 55%, var(--x-surface)); background: var(--x-surface); border-radius: 50%; pointer-events: none; }
+.ax-agent-handoff__relay:not([data-stack],[data-single]) .ax-agent-handoff__agent::after { bottom: -3px; transform: translateX(-50%); }
 .ax-agent-handoff__agent { position: relative; min-width: 0; padding: 10px; border-radius: var(--x-rl); background: var(--x-surface); box-shadow: var(--x-shadow); transition: box-shadow .2s, opacity .2s, transform .25s var(--x-ease); }
 .ax-agent-handoff__agent[data-can] { transform: translateY(-2px); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--x-blue) 55%, transparent), 0 8px 18px -10px rgb(0 0 0 / .25); }
 .ax-agent-handoff__agent[data-over], .ax-agent-handoff__agent[data-can]:has(.ax-agent-handoff__take:hover) { box-shadow: 0 0 0 2px var(--x-blue); }
@@ -188,7 +197,7 @@ const css = /* css */ `
 .ax-agent-handoff__status[data-status="warning"] { color: color-mix(in srgb, var(--x-amber) 80%, var(--x-ink)); }
 .ax-agent-handoff__note { padding: 6px 7px 0; font-size: 12px; color: var(--x-muted); }
 .ax-agent-handoff__note ul { margin-top: 4px; border-top: 1px solid var(--x-border); padding-top: 4px; }
-.ax-agent-handoff__column { display: grid; gap: 8px; margin-top: 56px; max-height: 420px; overflow: hidden auto; padding: 1px 1px 18px; scrollbar-width: none; mask-image: linear-gradient(#000 calc(100% - 20px), transparent); }
+.ax-agent-handoff__column { display: grid; gap: 8px; margin-top: 64px; align-self: start; max-height: 420px; overflow: hidden auto; padding: 1px 1px 18px; scrollbar-width: none; mask-image: linear-gradient(#000 calc(100% - 20px), transparent); }
 .ax-agent-handoff__relay[data-stack] .ax-agent-handoff__column { margin-top: 0; padding-bottom: 1px; mask-image: none; max-height: none; }
 .ax-agent-handoff[data-lifted] .ax-agent-handoff__column { overflow: visible; mask-image: none; }
 .ax-agent-handoff__none { padding: 9px; border-radius: var(--x-r); border: 1px dashed var(--x-border2); text-align: center; font-size: 12px; color: var(--x-muted); background: var(--x-surface); }

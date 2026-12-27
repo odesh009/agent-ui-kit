@@ -21,3 +21,11 @@ it("folds a branch and answers a waiting agent", () => {
   expect(onCollapsedChange).toHaveBeenCalledWith(["b"]);
   expect(screen.getByRole("treeitem", { name: "Coder, Done" }).getAttribute("aria-expanded")).toBe("false");
 });
+
+it("clears exiting paths on rapid re-expansion", () => {
+  const { container } = render(<AgentTree root={root} now={0} />);
+  fireEvent.click(screen.getByRole("button", { name: /Hide .*Coder/ }));
+  expect(container.querySelector("path[data-gone]")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /Show .*Coder/ }));
+  expect(container.querySelector("[data-gone]")).toBeNull();
+});
